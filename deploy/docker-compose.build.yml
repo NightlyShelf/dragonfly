@@ -1,0 +1,7 @@
+# Build the images yourself instead of pulling them (needs a CPU with AVX2 for the UI):
+# docker compose -f docker-compose.yml -f docker-compose.build.yml build
+services:
+  frontend:
+    build: ../ui
+  sync:
+    build: ../sync

@@ -29,20 +29,29 @@ Already running `cloudflared` for other services? You can reuse that tunnel inst
 `COMPOSE_PROFILES`, attach your container to the network with
 `docker network connect dragonfly_edge <your-cloudflared>`, and add the route from step 3.
 
-### The UI image is built elsewhere
+### Images and updates
 
-Building the UI needs Bun, and Bun crashes with "illegal instruction" (exit code 132) on CPUs without
-AVX2. The UI itself is served by Caddy, which runs on any x86-64 CPU. So the server never builds it:
-build it on any x86-64 machine with AVX2 (your PC) and copy it over. From the repository root:
+The server builds nothing. On every push to `main` that touches `ui/` or `sync/`, GitHub Actions
+(`.github/workflows/images.yml`) builds both images and publishes them to GitHub's registry as
+`ghcr.io/<you>/dragonfly-frontend` and `-sync`. Set `IMAGES` in `.env` to yours. That also sidesteps Bun,
+which needs AVX2 and crashes with exit code 132 on older CPUs; the UI itself is served by Caddy.
+
+Update the server (pulls the repo, then the images, restarts what changed):
 
 ```sh
-docker build -t dragonfly/frontend ui
-docker save dragonfly/frontend | gzip | ssh <server> 'gunzip | docker load'
+./update.sh
 ```
 
-On an ARM machine (e.g. Apple Silicon) add `--platform linux/amd64` to the build. Redo both commands
-after every UI update, then `docker compose up -d` on the server. Compose never pulls `dragonfly/frontend`
-from Docker Hub (`pull_policy: never`); if the image is missing it stops with an error instead.
+- The first build takes a few minutes; watch it in the fork's **Actions** tab.
+- If `docker compose pull` answers `denied`, the packages are private. Either make them public (GitHub →
+  your profile → **Packages** → each package → **Package settings** → visibility; they contain only the code
+  from your public fork) or run `docker login ghcr.io -u <you>` on the server with a token that has only
+  `read:packages`.
+- Go back to an older build: set `TAG=<commit id>` in `.env` and run `docker compose up -d`.
+- Build yourself instead (on a CPU with AVX2):
+  `docker compose -f docker-compose.yml -f docker-compose.build.yml build`.
+- Plugins are not in the images. Copy them into `plugins/` (e.g. `scp -r` from your PC) and run
+  `docker compose restart sync`.
 
 ## First setup (in this order)
 
@@ -57,7 +66,7 @@ from Docker Hub (`pull_policy: never`); if the image is missing it stops with an
    ```
    Then in the tunnel: **Routes → Add route → Published application**: your hostname →
    service URL `http://dragonfly-router:8080`.
-4. Copy the UI image to the server (see above), run `docker compose up -d --build`, then open `https://<DOMAIN>` and register (this is the admin).
+4. `docker compose pull && docker compose up -d` (images: see above), then open `https://<DOMAIN>` and register (this is the admin).
 5. Fresh Firefly can't create tokens until a Passport client exists (it answers 500), so once:
    ```sh
    docker compose exec firefly php artisan passport:client --personal --name="Personal Access Client" --provider=users -n
@@ -70,6 +79,21 @@ from Docker Hub (`pull_policy: never`); if the image is missing it stops with an
    information → **Application Audience (AUD) Tag**). Set `COMPOSE_PROFILES=tunnel,sync` and run
    `docker compose up -d` again. `docker compose logs sync` should say
    `sync API requires Cloudflare Access from https://<team>.cloudflareaccess.com`.
+
+## How far back sync goes
+
+A bank's first sync reads the last 30 days; later runs continue from there. To start earlier, set
+`FFSYNC_SINCE=2026-01-01` in `.env` before the first sync and run `docker compose up -d sync`.
+
+For a bank that has synced already, also forget where it stopped (here `erste`), then run it from the Sync tab:
+
+```sh
+docker compose exec sync python -c "import sqlite3; db = sqlite3.connect('/data/state.sqlite'); db.execute(\"delete from cursors where source = 'erste'\"); db.commit()"
+```
+
+Nothing is written twice: the core remembers every transaction it created. Banks decide how much history
+they return, often only 90 days through Enable Banking, sometimes more right after you link the bank, so
+do it soon after `eb link`. Monobank waits 61 s per month of history.
 
 ## Cloudflare Access (free plan, up to 50 users)
 

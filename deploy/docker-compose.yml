@@ -40,8 +40,7 @@ services:
 
   frontend:
     <<: *hardened
-    image: dragonfly/frontend
-    pull_policy: never
+    image: ${IMAGES:-ghcr.io/nightlyshelf/dragonfly}-frontend:${TAG:-latest}
     user: "65534:65534"
     networks:
       inside:
@@ -49,13 +48,13 @@ services:
 
   sync:
     <<: *hardened
-    build: ../sync
-    image: dragonfly/sync
+    image: ${IMAGES:-ghcr.io/nightlyshelf/dragonfly}-sync:${TAG:-latest}
     profiles: [sync]
     environment:
       FIREFLY_URL: http://firefly:8080
       FFSYNC_ALLOWED_USERS: ${FFSYNC_ALLOWED_USERS:-}
       FFSYNC_SCHEDULER: ${FFSYNC_SCHEDULER:-1}
+      FFSYNC_SINCE: ${FFSYNC_SINCE:-}
       FFSYNC_REQUIRE_ACCESS: "1"
       FFSYNC_ACCESS_TEAM: ${FFSYNC_ACCESS_TEAM:-}
       FFSYNC_ACCESS_AUD: ${FFSYNC_ACCESS_AUD:-}
