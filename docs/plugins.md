@@ -232,7 +232,7 @@ Every method gets `ctx`:
 |---|---|
 | `ctx.plugin` | this plugin's id |
 | `ctx.cursor` | what the source returned last time |
-| `ctx.since` | a suggested start date: the last successful run minus 3 days, or 33 days back on the first run. A source that needs its own window works it out from `ctx.cursor` |
+| `ctx.since` | a suggested start date: the last successful run minus 3 days, or on the first run `FFSYNC_SINCE` (default 30 days back) minus 3 days. A source that needs its own window works it out from `ctx.cursor` |
 | `ctx.secret(key)` | a secret; raises `KeyError` if it is not set |
 | `ctx.set_secret(key, value)` | stores a secret, such as a refreshed token |
 | `ctx.setting(key, default=None)` | a value from the settings form |

@@ -38,10 +38,17 @@ WORD = re.compile(r"[\w']+", re.UNICODE)
 LOOKBACK_DAYS = 3
 RATE_LIMITED = 429
 RETRY_UNTIL = "__retry_until"
+FIRST_RUN_DAYS = 30
 NOT_FOUND = 404
 BLOCKADE_TAG = "blockade"
 BLOCKED_TAG = "blockade-item"
 BLOCKADE_TITLE = "Blockades"
+
+
+def first_day() -> date:
+    """Where a source's first run starts: FFSYNC_SINCE (YYYY-MM-DD) or 30 days back."""
+    configured = os.environ.get("FFSYNC_SINCE", "").strip()
+    return date.fromisoformat(configured) if configured else date.today() - timedelta(days=FIRST_RUN_DAYS)
 
 
 def payee_key(payee: str, rule: str) -> str:
@@ -90,7 +97,7 @@ class Ctx:
         row = core.store.cursor(manifest.id)
         self.cursor = row["cursor"] if row else None
         last_ok = row["last_ok"] if row and row["last_ok"] else None
-        start = datetime.fromisoformat(last_ok).date() if last_ok else date.today() - timedelta(days=30)
+        start = datetime.fromisoformat(last_ok).date() if last_ok else first_day()
         self.since = start - timedelta(days=LOOKBACK_DAYS)
         self.firefly = core.firefly
         self.write = core.firefly if manifest.kind == "hook" else None

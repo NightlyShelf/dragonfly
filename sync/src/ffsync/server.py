@@ -21,7 +21,7 @@ from starlette.routing import Route
 
 from .auth import AllOf, CloudflareAccess, FireflySessions, Guard, RequireAuth, owner
 from .cron import matches
-from .engine import Core
+from .engine import Core, first_day
 from .firefly import Firefly
 from .manifest import Manifest
 
@@ -207,6 +207,10 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     os.umask(0o077)
     access = access_guard()
+    try:
+        log.info("first runs start on %s", first_day())
+    except ValueError:
+        raise SystemExit("FFSYNC_SINCE must be a date like 2026-01-01") from None
     url = os.environ["FIREFLY_URL"]
     token = Path(os.environ["FIREFLY_TOKEN_FILE"]).read_text().strip()
     firefly = Firefly(url, token)
